@@ -1,0 +1,375 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Log Viewer - Terminal</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { 
+        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+        background: #0d1117;
+        color: #c9d1d9;
+        padding: 0;
+        overflow: hidden;
+        height: 100vh;
+      }
+      .terminal { 
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        background: #0d1117;
+      }
+      .terminal-header {
+        background: #161b22;
+        border-bottom: 1px solid #30363d;
+        padding: 8px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .terminal-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #58a6ff;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .terminal-title::before {
+        content: "▶";
+        color: #3fb950;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+      .terminal-controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .terminal-btn {
+        padding: 4px 12px;
+        font-size: 11px;
+        background: #21262d;
+        border: 1px solid #30363d;
+        color: #c9d1d9;
+        border-radius: 4px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .terminal-btn:hover { background: #30363d; }
+      .terminal-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .terminal-btn.primary { background: #238636; border-color: #2ea043; color: #fff; }
+      .terminal-btn.primary:hover { background: #2ea043; }
+      .terminal-status {
+        font-size: 11px;
+        padding: 4px 8px;
+        border-radius: 4px;
+        background: #21262d;
+        border: 1px solid #30363d;
+      }
+      .terminal-status.connected { background: #1a472a; border-color: #238636; color: #3fb950; }
+      .terminal-status.error { background: #3d2117; border-color: #da3633; color: #f85149; }
+      .terminal-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .terminal-prompt {
+        color: #58a6ff;
+        margin-right: 8px;
+      }
+      .log-line {
+        margin: 2px 0;
+        padding: 2px 0;
+        word-break: break-word;
+        font-family: inherit;
+      }
+      .log-line.info { color: #79c0ff; }
+      .log-line.warn { color: #d29922; }
+      .log-line.error { color: #f85149; }
+      .log-line.debug { color: #8b949e; }
+      .log-line.event { color: #a5a5ff; }
+      .log-timestamp { color: #6e7681; margin-right: 12px; }
+      .log-level { 
+        display: inline-block;
+        width: 50px;
+        text-align: right;
+        margin-right: 12px;
+        font-weight: 600;
+      }
+      .log-level.INFO { color: #79c0ff; }
+      .log-level.WARN { color: #d29922; }
+      .log-level.ERROR { color: #f85149; }
+      .log-level.DEBUG { color: #8b949e; }
+      .log-project {
+        color: #bc8cff;
+        margin-left: 12px;
+        font-weight: 600;
+      }
+      .log-message { color: #c9d1d9; }
+      .terminal-footer {
+        background: #161b22;
+        border-top: 1px solid #30363d;
+        padding: 8px 16px;
+        display: flex;
+        gap: 16px;
+        font-size: 11px;
+        color: #8b949e;
+      }
+      .terminal-footer-item { display: flex; gap: 6px; align-items: center; }
+      .terminal-footer-value { color: #c9d1d9; font-weight: 600; }
+      .json-block {
+        margin-left: 24px;
+        margin-top: 4px;
+        color: #8b949e;
+        font-size: 11px;
+      }
+      .json-block pre {
+        background: #0d1117;
+        padding: 8px;
+        border-left: 2px solid #30363d;
+        margin: 4px 0;
+        overflow-x: auto;
+      }
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: #0d1117; }
+      ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+    </style>
+  </head>
+  <body>
+    <div class="terminal">
+      <div class="terminal-header">
+        <div class="terminal-title">opencode-gateway@logs</div>
+        <div class="terminal-controls">
+          <button class="terminal-btn primary" id="connect">CONNECT</button>
+          <button class="terminal-btn" id="disconnect" disabled>DISCONNECT</button>
+          <button class="terminal-btn" id="clear">CLEAR</button>
+          <div class="terminal-status" id="status">IDLE</div>
+        </div>
+      </div>
+      <div class="terminal-body" id="log"></div>
+      <div class="terminal-footer">
+        <div class="terminal-footer-item">
+          <span>LOGS:</span>
+          <span class="terminal-footer-value" id="count">0</span>
+        </div>
+        <div class="terminal-footer-item">
+          <span>PROJECT:</span>
+          <span class="terminal-footer-value" id="project">-</span>
+        </div>
+        <div class="terminal-footer-item">
+          <span>INFO:</span>
+          <span class="terminal-footer-value" id="statInfo" style="color: #79c0ff;">0</span>
+        </div>
+        <div class="terminal-footer-item">
+          <span>WARN:</span>
+          <span class="terminal-footer-value" id="statWarn" style="color: #d29922;">0</span>
+        </div>
+        <div class="terminal-footer-item">
+          <span>ERROR:</span>
+          <span class="terminal-footer-value" id="statError" style="color: #f85149;">0</span>
+        </div>
+      </div>
+    </div>
+    <script>
+      const logEl = document.getElementById("log")
+      const statusEl = document.getElementById("status")
+      const countEl = document.getElementById("count")
+      const projectEl = document.getElementById("project")
+      const statInfo = document.getElementById("statInfo")
+      const statWarn = document.getElementById("statWarn")
+      const statError = document.getElementById("statError")
+      const connectBtn = document.getElementById("connect")
+      const disconnectBtn = document.getElementById("disconnect")
+      const clearBtn = document.getElementById("clear")
+      
+      let es = null
+      let logs = []
+      let stats = { info: 0, warn: 0, error: 0, debug: 0 }
+      let lastProject = null
+      let maxLogs = 5000
+      
+      const formatTimestamp = (ts) => {
+        if (!ts) return ""
+        try {
+          const date = new Date(ts)
+          return date.toLocaleTimeString() + "." + date.getMilliseconds().toString().padStart(3, '0')
+        } catch {
+          return ts
+        }
+      }
+      
+      const formatLog = (data) => {
+        try {
+          const parsed = JSON.parse(data)
+          if (parsed.payload && parsed.payload.type) {
+            const props = parsed.payload.properties || {}
+            return {
+              type: "event",
+              eventType: parsed.payload.type,
+              properties: props,
+              projectId: props.projectId || props.project?.id || null,
+              projectPath: props.projectPath || props.project?.path || null,
+              timestamp: new Date().toISOString(),
+              raw: data
+            }
+          }
+          const extra = parsed.extra || {}
+          return {
+            type: "log",
+            level: (parsed.level || "info").toUpperCase(),
+            message: parsed.message || JSON.stringify(parsed),
+            timestamp: parsed.timestamp || new Date().toISOString(),
+            service: parsed.service,
+            projectId: parsed.projectId || extra.projectId || extra.project?.id || null,
+            projectPath: parsed.projectPath || extra.projectPath || extra.project?.path || null,
+            extra: extra,
+            raw: data
+          }
+        } catch {
+          return {
+            type: "raw",
+            message: data,
+            timestamp: new Date().toISOString(),
+            raw: data
+          }
+        }
+      }
+      
+      const addLog = (data) => {
+        const logData = formatLog(data)
+        logs.push(logData)
+        
+        if (logData.level) {
+          const level = logData.level.toLowerCase()
+          stats[level] = (stats[level] || 0) + 1
+          updateStats()
+        }
+        
+        if (logData.projectId || logData.projectPath) {
+          lastProject = logData.projectId || logData.projectPath?.split("/").pop() || "project"
+          projectEl.textContent = lastProject
+        }
+        
+        const line = document.createElement("div")
+        line.className = "log-line"
+        
+        if (logData.type === "event") {
+          line.classList.add("event")
+          line.innerHTML = `<span class="terminal-prompt">$</span><span class="log-timestamp">${formatTimestamp(logData.timestamp)}</span><span class="log-level">EVENT</span><span class="log-message">${logData.eventType}</span>${logData.projectId || logData.projectPath ? `<span class="log-project">[${logData.projectId || logData.projectPath.split("/").pop()}]</span>` : ""}`
+        } else if (logData.type === "log") {
+          line.classList.add(logData.level.toLowerCase())
+          const projectTag = logData.projectId || logData.projectPath ? `<span class="log-project">[${logData.projectId || logData.projectPath.split("/").pop()}]</span>` : ""
+          line.innerHTML = `<span class="terminal-prompt">></span><span class="log-timestamp">${formatTimestamp(logData.timestamp)}</span><span class="log-level ${logData.level}">${logData.level}</span>${projectTag}<span class="log-message">${logData.message}</span>`
+          
+          if (logData.extra && Object.keys(logData.extra).length > 0) {
+            const jsonBlock = document.createElement("div")
+            jsonBlock.className = "json-block"
+            const pre = document.createElement("pre")
+            pre.textContent = JSON.stringify(logData.extra, null, 2)
+            jsonBlock.appendChild(pre)
+            line.appendChild(jsonBlock)
+          }
+        } else {
+          line.innerHTML = `<span class="terminal-prompt">></span><span class="log-message">${logData.message}</span>`
+        }
+        
+        logEl.appendChild(line)
+        
+        while (logs.length > maxLogs) {
+          logs.shift()
+          if (logEl.firstChild) logEl.removeChild(logEl.firstChild)
+        }
+        
+        logEl.scrollTop = logEl.scrollHeight
+        countEl.textContent = logs.length
+      }
+      
+      const updateStats = () => {
+        statInfo.textContent = stats.info || 0
+        statWarn.textContent = stats.warn || 0
+        statError.textContent = stats.error || 0
+      }
+      
+      connectBtn.onclick = () => {
+        if (es) return
+        logs = []
+        stats = { info: 0, warn: 0, error: 0, debug: 0 }
+        lastProject = null
+        logEl.innerHTML = ""
+        statusEl.textContent = "CONNECTING..."
+        statusEl.className = "terminal-status"
+        connectBtn.disabled = true
+        disconnectBtn.disabled = false
+        countEl.textContent = "0"
+        projectEl.textContent = "-"
+        updateStats()
+        
+        es = new EventSource("/logs/stream", { withCredentials: true })
+        es.onopen = () => {
+          statusEl.textContent = "CONNECTED"
+          statusEl.className = "terminal-status connected"
+          addLog(JSON.stringify({ level: "info", message: "Log stream connected", timestamp: new Date().toISOString() }))
+        }
+        es.onmessage = (ev) => {
+          addLog(ev.data)
+        }
+        es.addEventListener("error", (ev) => {
+          try {
+            const errorData = JSON.parse(ev.data)
+            statusEl.textContent = "ERROR: " + (errorData.message || "connection lost")
+            statusEl.className = "terminal-status error"
+            addLog(JSON.stringify({ level: "error", message: errorData.message || "Connection lost", timestamp: new Date().toISOString() }))
+          } catch {
+            statusEl.textContent = "ERROR (RETRYING)"
+            statusEl.className = "terminal-status error"
+          }
+        })
+        es.onerror = () => {
+          if (es.readyState === EventSource.CLOSED) {
+            statusEl.textContent = "CLOSED"
+            statusEl.className = "terminal-status"
+          } else {
+            statusEl.textContent = "ERROR (RETRYING)"
+            statusEl.className = "terminal-status error"
+          }
+        }
+      }
+      
+      disconnectBtn.onclick = () => {
+        if (!es) return
+        es.close()
+        es = null
+        connectBtn.disabled = false
+        disconnectBtn.disabled = true
+        statusEl.textContent = "DISCONNECTED"
+        statusEl.className = "terminal-status"
+        addLog(JSON.stringify({ level: "info", message: "Log stream stopped", timestamp: new Date().toISOString() }))
+      }
+      
+      clearBtn.onclick = () => {
+        logs = []
+        stats = { info: 0, warn: 0, error: 0, debug: 0 }
+        lastProject = null
+        logEl.innerHTML = ""
+        countEl.textContent = "0"
+        projectEl.textContent = "-"
+        updateStats()
+      }
+      
+      window.addEventListener("beforeunload", () => {
+        if (es) es.close()
+      })
+    </script>
+  </body>
+</html>

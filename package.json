@@ -1,0 +1,30 @@
+{
+  "name": "opencode-gateway",
+  "version": "1.0.0",
+  "description": "Lightweight reverse proxy with Google OAuth authentication for OpenCode",
+  "type": "module",
+  "main": "proxy.ts",
+  "scripts": {
+    "start": "bun proxy.ts",
+    "dev": "bun --watch proxy.ts"
+  },
+  "keywords": [
+    "proxy",
+    "oauth",
+    "opencode",
+    "reverse-proxy"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "http-proxy": "^1.18.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "bun-types": "latest"
+  },
+  "engines": {
+    "bun": ">=1.0.0"
+  }
+}

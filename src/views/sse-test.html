@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SSE Test</title>
+    <style>
+      body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; margin: 24px; }
+      .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+      button { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; background: #fff; cursor: pointer; }
+      button:active { transform: translateY(1px); }
+      .pill { padding: 6px 10px; border-radius: 999px; background: #f3f4f6; border: 1px solid #e5e7eb; font-size: 12px; }
+      pre { margin-top: 16px; padding: 12px; border-radius: 12px; background: #0b1020; color: #e5e7eb; overflow: auto; min-height: 240px; }
+      .ok { background: #ecfdf5; border-color: #a7f3d0; }
+      .bad { background: #fef2f2; border-color: #fecaca; }
+    </style>
+  </head>
+  <body>
+    <h2>SSE Test</h2>
+    <div class="row">
+      <button id="connect">Connect</button>
+      <button id="disconnect">Disconnect</button>
+      <span id="status" class="pill">idle</span>
+      <span class="pill" id="count">events: 0</span>
+    </div>
+    <pre id="log"></pre>
+    <script>
+      const logEl = document.getElementById("log")
+      const statusEl = document.getElementById("status")
+      const countEl = document.getElementById("count")
+      let es = null
+      let n = 0
+
+      const log = (line) => {
+        logEl.textContent += line + "\n"
+        logEl.scrollTop = logEl.scrollHeight
+      }
+      const setStatus = (text, kind) => {
+        statusEl.textContent = text
+        statusEl.className = "pill " + (kind || "")
+      }
+
+      document.getElementById("connect").onclick = () => {
+        if (es) return
+        n = 0
+        countEl.textContent = "events: 0"
+        logEl.textContent = ""
+        setStatus("connecting…")
+        es = new EventSource("/debug/sse", { withCredentials: true })
+        es.onopen = () => {
+          setStatus("open", "ok")
+          log("[open] connected")
+        }
+        es.onmessage = (ev) => {
+          n += 1
+          countEl.textContent = "events: " + n
+          log("[message] " + ev.data)
+        }
+        es.addEventListener("tick", (ev) => {
+          n += 1
+          countEl.textContent = "events: " + n
+          log("[tick] " + ev.data)
+        })
+        es.onerror = () => {
+          setStatus("error (will retry)", "bad")
+          log("[error] eventsource error")
+        }
+      }
+
+      document.getElementById("disconnect").onclick = () => {
+        if (!es) return
+        es.close()
+        es = null
+        setStatus("closed")
+        log("[close] closed")
+      }
+    </script>
+  </body>
+</html>
