@@ -21,7 +21,7 @@
     "http-proxy": "^1.18.1"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^26.0.0",
     "bun-types": "latest"
   },
   "engines": {
